@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>楓之谷 Artale — 玄學掉寶推算</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-amber-50 via-amber-100 to-rose-50 p-4">
+  <div class="max-w-3xl mx-auto bg-white/80 backdrop-blur rounded-2xl shadow-2xl overflow-hidden border border-amber-200">
+    <div class="p-6">
+      <div class="flex items-center gap-4">
+        <div class="w-16 h-16 bg-red-200 rounded-lg flex items-center justify-center shadow-inner text-2xl font-bold">楓</div>
+        <div>
+          <h1 class="text-2xl font-extrabold">楓之谷 Artale — 玄學掉寶推算</h1>
+          <p class="text-sm text-amber-700">風格：楓之谷遊戲風 · 互動版工具</p>
+        </div>
+      </div>
+
+      <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <label class="flex flex-col text-sm">
+          <span class="text-xs text-amber-600">角色生日</span>
+          <input id="birthday" class="mt-1 px-3 py-2 rounded-lg border" type="date" value="2000-01-01">
+        </label>
+
+        <label class="flex flex-col text-sm">
+          <span class="text-xs text-amber-600">今天日期（計算用）</span>
+          <input id="date" class="mt-1 px-3 py-2 rounded-lg border" type="date" value="2025-10-06">
+        </label>
+
+        <label class="flex flex-col text-sm md:col-span-2">
+          <span class="text-xs text-amber-600">角色 ID</span>
+          <input id="roleId" class="mt-1 px-3 py-2 rounded-lg border" value="Weissen衹搗蹟">
+        </label>
+
+        <label class="flex flex-col text-sm md:col-span-2">
+          <span class="text-xs text-amber-600">目標寶物</span>
+          <input id="targetItem" class="mt-1 px-3 py-2 rounded-lg border" value="鑽石護盾">
+        </label>
+
+        <label class="flex flex-col text-sm md:col-span-2">
+          <span class="text-xs text-amber-600">目標怪物</span>
+          <input id="targetMonster" class="mt-1 px-3 py-2 rounded-lg border" value="進化妖魔">
+        </label>
+
+        <label class="flex flex-col text-sm">
+          <span class="text-xs text-amber-600">頻道最大值</span>
+          <input id="maxChannel" class="mt-1 px-3 py-2 rounded-lg border" type="number" value="2200">
+        </label>
+      </div>
+
+      <div class="mt-6 flex flex-wrap gap-3">
+        <button id="generateBtn" class="px-4 py-2 bg-amber-500 text-white rounded-lg shadow hover:bg-amber-600">開始推算</button>
+        <button id="resetBtn" class="px-4 py-2 bg-white border rounded-lg">回復預設</button>
+        <button id="copyBtn" class="px-4 py-2 bg-amber-100 border rounded-lg">複製推薦頻道</button>
+      </div>
+
+      <div id="resultContainer" class="mt-6 p-4 rounded-lg bg-amber-50 border border-amber-100 text-sm text-gray-700">
+        輸入資料後點「開始推算」，工具會依據生日、角色 ID、今日能量、目標寶物與怪物做玄學計算，給出推薦頻道與建議時段。
+      </div>
+    </div>
+  </div>
+
+  <footer class="mt-6 text-center text-sm text-gray-500">
+    Made with 🍁 for Maple — 玄學僅供娛樂，遊戲掉落仍以遊戲內規則為準。
+  </footer>
+
+<script>
+function sumDigits(n) {
+  let s = String(n).replace(/\D/g, '');
+  let total = 0;
+  for (const ch of s) total += Number(ch);
+  while (total >= 10) total = String(total).split('').map(Number).reduce((a,b)=>a+b,0);
+  return total;
+}
+
+function birthNumberFromDate(d) {
+  const parts = d.split('-');
+  if (parts.length !== 3) return 0;
+  return sumDigits(parts.join(''));
+}
+
+function textBitValue(text, multiplier) {
+  if (!text) return 0;
+  return Array.from(text).length * multiplier;
+}
+
+function targetFixValue(target) {
+  if (!target) return 5;
+  const t = target.toLowerCase();
+  if (t.includes('盾') || t.includes('護') || t.includes('防')) return 5;
+  if (t.includes('劍') || t.includes('刀') || t.includes('武')) return 7;
+  if (t.includes('戒') || t.includes('環')) return 4;
+  if (t.includes('鑽') || t.includes('金') || t.includes('寶')) return 6;
+  return 5;
+}
+
+function clampChannel(n, max) {
+  return Math.max(1, Math.min(max, Math.round(n % max || 1)));
+}
+
+document.getElementById('generateBtn').onclick = function() {
+  const birthday = document.getElementById('birthday').value;
+  const date = document.getElementById('date').value;
+  const roleId = document.getElementById('roleId').value;
+  const targetItem = document.getElementById('targetItem').value;
+  const targetMonster = document.getElementById('targetMonster').value;
+  const maxChannel = Number(document.getElementById('maxChannel').value);
+
+  const birthNum = birthNumberFromDate(birthday);
+  const todayNum = birthNumberFromDate(date);
+  const roleBits = textBitValue(roleId, 2);
+  const itemBits = textBitValue(targetItem, 3);
+  const monsterBits = textBitValue(targetMonster, 4);
+  const fix = targetFixValue(targetItem);
+
+  const raw = (birthNum + todayNum + fix) * (roleBits + itemBits + monsterBits);
+  const primary = clampChannel(raw, maxChannel);
+
+  const step = Math.max(3, Math.floor(maxChannel / 7)) + birthNum;
+  const channels = [];
+  for (let i = 0; i < 5; i++) {
+    const c = clampChannel(raw + i * step, maxChannel);
+    if (!channels.includes(c)) channels.push(c);
+  }
+
+  const timeBuckets = [
+    { name: '凌晨', range: '00:00–02:00' },
+    { name: '早晨', range: '07:00–09:00' },
+    { name: '下午', range: '14:00–16:00' },
+    { name: '傍晚', range: '17:00–19:00' },
+    { name: '夜晚', range: '20:00–22:00' }
+  ];
+  const times = [
+    timeBuckets[todayNum % timeBuckets.length],
+    timeBuckets[(todayNum + 2) % timeBuckets.length],
+    timeBuckets[(todayNum + 4) % timeBuckets.length]
+  ];
+
+  const resultDiv = document.getElementById('resultContainer');
+  resultDiv.innerHTML = `
+    <div class="p-3 bg-white rounded-xl border shadow-sm">
+      <h2 class="text-lg font-bold">推算結果</h2>
+      <p class="text-sm text-amber-600">主頻道（首選）：<span class="font-mono text-lg">${primary}</span></p>
+      <p class="text-xs text-gray-500">原始數值：${raw}</p>
+      <hr class="my-2 border-amber-100">
+      <h3 class="font-semibold">推薦頻道</h3>
+      <ol class="list-decimal ml-5 text-sm">
+        ${channels.map((c,i)=>`<li>頻道 ${c} ${i===0?'<span class="text-amber-600">（首選）</span>':''}</li>`).join('')}
+      </ol>
+      <h3 class="font-semibold mt-3">建議時段</h3>
+      <ul class="text-sm">
+        ${times.map(t=>`<li>${t.name}：${t.range}</li>`).join('')}
+      </ul>
+      <p class="mt-3 text-xs text-gray-500">提示：夜間與凌晨時段常見冷門爆率波段，可依伺服器情況嘗試夜襲。</p>
+    </div>
+  `;
+
+  resultDiv.dataset.channels = channels.join(' 、 ');
+  resultDiv.dataset.times = times.map(t=>t.range).join(' 、 ');
+};
+
+document.getElementById('resetBtn').onclick = function() {
+  document.getElementById('birthday').value = '2000-01-01';
+  document.getElementById('date').value = '2025-10-06';
+  document.getElementById('roleId').value = 'Weissen衹搗蹟';
+  document.getElementById('targetItem').value = '鑽石護盾';
+  document.getElementById('targetMonster').value = '進化妖魔';
+  document.getElementById('maxChannel').value = 2200;
+  document.getElementById('resultContainer').innerHTML = '已回復預設，請重新推算。';
+};
+
+document.getElementById('copyBtn').onclick = function() {
+  const div = document.getElementById('resultContainer');
+  if (!div.dataset.channels) {
+    alert('請先執行「開始推算」');
+    return;
+  }
+  const text = `推薦頻道（優先順序）：${div.dataset.channels}\n建議時段：${div.dataset.times}`;
+  navigator.clipboard.writeText(text);
+  alert('已複製推薦頻道到剪貼簿！');
+};
+</script>
+</body>
+</html>
